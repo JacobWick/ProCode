@@ -14,14 +14,17 @@ import CreateUserPage from "./pages/Admin/Create/CreateUserPage.jsx";
 import EditProfile from "./pages/Admin/Edit/EditProfilePage.jsx";
 import EditCoursePage from "./pages/Admin/Edit/EditCoursePage.jsx";
 import MyCoursesPage from "./pages/Profile/MyCoursesPage.jsx";
+import ChangeProfilePicturePage from "./pages/Profile/ChangeProfilePicturePage.jsx";
 import './index.css'
 import NotificationsPage from "./pages/Profile/NotificationsPage.jsx";
 import RoadmapPage from "./pages/Profile/RoadmapPage.jsx";
 import ChallengePage from "./pages/Learning/ChallengePage.jsx";
 import CreateChallengePage from "./pages/Admin/Create/CreateChallengePage.jsx";
+import {NotificationProvider} from "./context/NotificationContext.jsx";
 
 function App() {
     return (
+        <NotificationProvider>
             <Routes>
                 <Route path="/" element={<HomePage/>} />
                 <Route path="/exercise" element={<ExercisePage/>} />
@@ -36,6 +39,7 @@ function App() {
                 <Route path="/create-course" element={<CreateCoursePage/>}/>
                 <Route path="/my-profile" element={<UserProfile/>}/>
                 <Route path="/my-profile/edit" element={<EditProfile/>}/>
+                <Route path="/my-profile/change-picture" element={<ChangeProfilePicturePage/>}/>
                 <Route path="/administrator" element={<AdminPanelPage/>}/>
                 <Route path="/administrator/users/:userId/edit" element={<EditUserPage/>}/>
                 <Route path="/administrator/users/create" element={<CreateUserPage/>}/>
@@ -44,6 +48,7 @@ function App() {
                 <Route path="/challenges/:id" element={<ChallengePage />} />
                 <Route path="/challenges/create" element={<CreateChallengePage />} />
             </Routes>
+        </NotificationProvider>
     );
 }
 

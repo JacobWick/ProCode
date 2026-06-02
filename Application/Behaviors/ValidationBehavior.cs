@@ -22,10 +22,17 @@ public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TReques
             .SelectMany(result => result.Errors)
             .Where(error => error != null)
             .ToList();
-        
+
         if (failures.Any())
+        {
+            foreach (var failure in failures)
+            {
+                Console.WriteLine($"Walidacja padła na: {failure.PropertyName}. Blad: {failure.ErrorMessage}");
+            }
+
             throw new ValidationException(failures);
-        
+        }
+
         return await next();
     }
 }

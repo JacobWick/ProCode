@@ -1,4 +1,6 @@
-﻿using Application.UserProfiles.Commands;
+﻿using Application.Courses.Commands;
+using Application.Interfaces;
+using Application.UserProfiles.Commands;
 using Application.UserProfiles.Queries;
 using Application.Users.Commands;
 using Asp.Versioning;
@@ -15,10 +17,12 @@ namespace API.Controllers
     public class ProfileController : Controller
     {
         private readonly IMediator _mediator;
+        private readonly IUserContextService _userContext;
 
-        public ProfileController(IMediator mediator)
+        public ProfileController(IMediator mediator, IUserContextService userContext)
         {
             _mediator = mediator;
+            _userContext = userContext;
         }
 
         [MapToApiVersion(1)]
@@ -82,6 +86,35 @@ namespace API.Controllers
         {
             var result = await _mediator.Send(new GetInterestsQuery(), cancellationToken);
             return result is not null ? Ok(result) : NotFound();
+        }
+
+        [Authorize]
+        [HttpPost("me/profile-picture")]
+        public async Task<IActionResult> UploadProfilePicture([FromForm] ProfilePictureRequest request, CancellationToken cancellationToken)
+        {
+            var userId = _userContext.UserId;
+
+            if (userId == Guid.Empty)
+            {
+                return Unauthorized("Nie można rozpoznać zalogowanego użytkownika.");
+            }
+
+            var command = new UploadProfilePictureCommand
+            {
+                File = request.File,
+                UserId = userId
+            };
+
+            var result = await _mediator.Send(command, cancellationToken);
+
+            return result
+                ? Ok(new { success = true, message = "Zdjęcie profilowe zaktualizowane." })
+                : BadRequest("Wystąpił błąd podczas zapisu pliku.");
+        }
+
+        public class ProfilePictureRequest
+        {
+            public IFormFile File { get; set; } = null!;
         }
     }
 }

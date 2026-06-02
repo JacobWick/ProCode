@@ -15,5 +15,6 @@ namespace Application.Interfaces
         public DbSet<Test> Tests { get; set; }
         public DbSet<UserProfile> UserProfiles { get; set; }
 
+        Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }
 }

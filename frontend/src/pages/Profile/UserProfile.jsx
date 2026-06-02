@@ -206,9 +206,14 @@ const UserProfile = () => {
                                 </HStack>
                             )}
                         </VStack>
-                        <Button onClick={() => navigate('edit')} colorScheme="whiteAlpha" size="lg">
-                            Edytuj profil
-                        </Button>
+                        <HStack spacing={2}>
+                            <Button onClick={() => navigate('edit')} colorScheme="whiteAlpha" size="lg">
+                                Edytuj profil
+                            </Button>
+                            <Button onClick={() => navigate('change-picture')} colorScheme="whiteAlpha" variant="outline" size="lg">
+                                Zmień zdjęcie
+                            </Button>
+                        </HStack>
                     </Flex>
                 </Container>
             </Box>
