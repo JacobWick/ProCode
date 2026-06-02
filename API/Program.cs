@@ -1,6 +1,5 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Text;
 using API.Exceptions;
+using API.Filters;
 using Application;
 using Application.Interfaces;
 using Asp.Versioning;
@@ -11,8 +10,11 @@ using Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.IdentityModel.Tokens.Jwt;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -73,7 +75,8 @@ builder.Services.AddCors(options =>
     options.AddPolicy("SpaDev", policy => policy
         .WithOrigins("http://localhost:5173", "https://localhost:5173")
         .AllowAnyHeader()
-        .AllowAnyMethod());
+        .AllowAnyMethod()
+        .AllowCredentials());
 });
 
 builder.Services
@@ -121,11 +124,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-#endregion
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddFixedWindowLimiter("fixed", o =>
+    {
+        o.PermitLimit = 10;
+        o.Window = TimeSpan.FromSeconds(10);
+        o.QueueLimit = 0;
+    });
+    options.RejectionStatusCode = 429;
+});
+
+builder.Services.AddSignalR();
 
 var app = builder.Build();
-
-#region DATABASE INIT + SEED (SAFE)
 
 using (var scope = app.Services.CreateScope())
 {
@@ -151,9 +163,6 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-#endregion
-
-#region PIPELINE
 
 if (app.Environment.IsDevelopment())
 {
@@ -163,6 +172,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("SpaDev");
 
+app.UseRateLimiter();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -170,6 +181,6 @@ app.UseExceptionHandler();
 
 app.MapControllers();
 
-#endregion
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();

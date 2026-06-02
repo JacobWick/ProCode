@@ -1,5 +1,6 @@
 ﻿import axios from 'axios'
 import {LANGUAGE_VERSIONS} from "./constants.js";
+import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 
 const pistonAPI = axios.create({
     baseURL: "https://emkc.org/api/v2/piston"
@@ -231,6 +232,15 @@ export const register = async (data) => {
     export const editProfile = async (data) => {
         return await backendAPI.patch(`/profiles/me`, data);
     }
+    export const uploadProfilePicture = async (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        return await backendAPI.post(`/profiles/me/profile-picture`, formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data'
+            }
+        });
+    }
     export const getRecommendedCourses = async (data) => {
         return await backendAPI.get(`courses/recommended`, data);
     }
@@ -305,3 +315,62 @@ export const register = async (data) => {
     export const isUserEnrolledInCourse = async (courseId) => {
         return await backendAPI.get(`/user/me/courses/${courseId}/is-enrolled`);
     }
+
+    // SignalR (WebSocket) client helpers
+    let hubConnection = null;
+    const HUB_URL = (typeof window !== 'undefined' && window.location.origin)
+        ? `${window.location.origin.replace(/:\d+$/, ':5024')}/notificationhub`
+        : 'http://localhost:5024/notificationhub';
+
+    export const initHub = async () => {
+        if (hubConnection) return hubConnection;
+
+        hubConnection = new HubConnectionBuilder()
+            .withUrl(HUB_URL, { accessTokenFactory: () => localStorage.getItem('token') })
+            .withAutomaticReconnect()
+            .configureLogging(LogLevel.Warning)
+            .build();
+
+        try {
+            await hubConnection.start();
+            console.info('SignalR connected');
+        } catch (err) {
+            console.error('SignalR connection error:', err);
+        }
+
+        hubConnection.onclose(() => console.info('SignalR disconnected'));
+
+        return hubConnection;
+    };
+
+    export const stopHub = async () => {
+        if (!hubConnection) return;
+        try {
+            await hubConnection.stop();
+        } catch (e) {
+            console.warn('Error stopping SignalR:', e);
+        }
+        hubConnection = null;
+    };
+
+    export const onReceiveNotification = (handler) => {
+        if (!hubConnection) {
+            initHub().then(() => hubConnection.on('ReceiveNotification', handler));
+            return;
+        }
+        hubConnection.on('ReceiveNotification', handler);
+    };
+
+    export const offReceiveNotification = (handler) => {
+        hubConnection?.off('ReceiveNotification', handler);
+    };
+
+    export const invokeSendNotification = async (message) => {
+        if (!hubConnection) await initHub();
+        try {
+            return await hubConnection.invoke('SendNotification', message);
+        } catch (err) {
+            console.error('Error invoking SendNotification:', err);
+            throw err;
+        }
+    };

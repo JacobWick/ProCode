@@ -6,6 +6,7 @@ using Domain.Constants;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory.Database;
 
 namespace API.Controllers;
@@ -28,9 +29,11 @@ public class CourseController : ControllerBase
     public async Task<IActionResult> Create([FromBody] CreateCourseCommand command, CancellationToken cancellationToken)
     {
         var created = await _mediator.Send(command, cancellationToken);
-        return CreatedAtAction(nameof(Create), new {id = created.Id}, created);
+        // GetById zwroci Location: /api/v1/courses/{id}
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
+    [EnableRateLimiting("fixed")]
     [MapToApiVersion(1)]
     [HttpGet()]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
@@ -44,7 +47,24 @@ public class CourseController : ControllerBase
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new GetCourseByIdQuery { Id = id }, cancellationToken);
-        return result is not null ? Ok(result) : NotFound();
+        if (result is null) return NotFound();
+
+        var baseUrl = $"{Request.Scheme}://{Request.Host}/api/v1/courses";
+
+        var response = new
+        {
+            Data = result,
+            Links = new[]
+            {
+            new { Rel = "self",     Href = $"{baseUrl}/{id}" },
+            new { Rel = "details",  Href = $"{baseUrl}/{id}/details" },
+            new { Rel = "progress", Href = $"{baseUrl}/{id}/progress" },
+            new { Rel = "enroll",   Href = $"{baseUrl}/{id}/enroll" },
+            new { Rel = "all",      Href = baseUrl }
+        }
+        };
+
+        return Ok(response);
     }
 
     [MapToApiVersion(1)]
@@ -54,7 +74,7 @@ public class CourseController : ControllerBase
     {
         command.Id = id;
         var updated = await _mediator.Send(command, cancellationToken);
-        return updated ?  NoContent() : NotFound();
+        return updated ? NoContent() : NotFound();
     }
 
     [MapToApiVersion(1)]
@@ -99,7 +119,7 @@ public class CourseController : ControllerBase
     [HttpPost("{id}/enroll")]
     public async Task<IActionResult> EnrollInCourse(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new EnrollInCourseCommand { CourseId = id}, cancellationToken);
+        var result = await _mediator.Send(new EnrollInCourseCommand { CourseId = id }, cancellationToken);
         if (!result)
         {
             return NotFound();
@@ -132,6 +152,12 @@ public class CourseController : ControllerBase
     [HttpGet("paginated")]
     public async Task<IActionResult> GetCourses([FromQuery] GetPaginatedCoursesQuery query, CancellationToken cancellationToken)
     {
+        var result = await _mediator.Send(query, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("body")]
+    public async Task<IActionResult> GetCourseByNameBody([FromBody] GetPaginatedCoursesQuery query, CancellationToken cancellationToken) {
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);
     }
